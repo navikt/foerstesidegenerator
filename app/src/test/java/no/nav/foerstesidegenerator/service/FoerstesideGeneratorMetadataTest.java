@@ -1,9 +1,11 @@
 package no.nav.foerstesidegenerator.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import no.nav.foerstesidegenerator.consumer.dokmet.DokmetService;
 import no.nav.foerstesidegenerator.consumer.dokmet.Dokumentproduksjonsinfo;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceConsumer;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentResponseTo;
+import no.nav.foerstesidegenerator.consumer.pdfprod.PdfprodConsumer;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMapper;
 import no.nav.foerstesidegenerator.exception.InvalidRequestException;
@@ -21,6 +23,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 
+import java.time.ZonedDateTime;
+
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static no.nav.foerstesidegenerator.TestUtils.createRequestWithAdresse;
 import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
@@ -28,7 +32,10 @@ import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENE
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,18 +56,22 @@ class FoerstesideGeneratorMetadataTest {
 	private FoerstesideCounterService counter;
 	@Mock
 	private MetaforceConsumer metaforce;
+	@Mock
+	private PdfprodConsumer pdfprod;
 
 	private FoerstesideService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new FoerstesideService(validator, new FoerstesideMapper(), repository,
-				new FoerstesideResponseMapper(), dokmet, counter, metaforce);
+		service = spy(new FoerstesideService(validator, new FoerstesideMapper(), repository,
+				new FoerstesideResponseMapper(), dokmet, counter, metaforce, pdfprod,
+				new SimpleMeterRegistry()));
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = {"forstesidegenerator", "soknadsveiviser", "annen-konsument"})
-	void skalRegistrereMetaforceForAlleKonsumenter(String consumerId) {
+	void skalRegistrereMetaforceForAlleKonsumenterUtenforTidsvinduet(String consumerId) {
+		doReturn(false).when(service).skalBrukePdfprod(eq(consumerId), any(ZonedDateTime.class));
 		stubDokmetOgLoepenummer();
 		byte[] pdf = "%PDF-1.7\n%%EOF".getBytes(US_ASCII);
 		when(metaforce.createDocument(any())).thenReturn(CreateDocumentResponseTo.builder().documentData(pdf).build());
@@ -76,6 +87,7 @@ class FoerstesideGeneratorMetadataTest {
 		assertThat(lagret.getPdfGenerator()).isEqualTo("MetaForce");
 		assertThat(lagret.getFoerstesideMetadata().stream().filter(m -> PDF_GENERATOR.equals(m.getKey()))).hasSize(1);
 		verify(counter).hentLoepenummer();
+		verifyNoInteractions(pdfprod);
 	}
 
 	@Test

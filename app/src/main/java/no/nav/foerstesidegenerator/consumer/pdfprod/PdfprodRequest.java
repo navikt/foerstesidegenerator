@@ -20,7 +20,9 @@ public record PdfprodRequest(
 		String netspostboks,
 		Bruker bruker,
 		Adresse adresse,
-		List<String> vedleggsliste) {
+		List<String> vedleggsliste,
+		String ukjentBrukerPersoninfo,
+		List<String> dokumentlisteFoersteside) {
 
 	public record Bruker(String brukertype, String brukerid) {
 	}
