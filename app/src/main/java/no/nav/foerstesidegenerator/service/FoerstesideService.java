@@ -127,8 +127,8 @@ public class FoerstesideService {
 		ZonedDateTime norskTid = mottatt.withZoneSameInstant(OSLO);
 		LocalTime klokkeslett = norskTid.toLocalTime();
 		return norskTid.getDayOfWeek() == FRIDAY
-				&& !klokkeslett.isBefore(LocalTime.of(15, 0))
-				&& klokkeslett.isBefore(LocalTime.of(15, 10));
+				&& !klokkeslett.isBefore(LocalTime.of(15, 55))
+				&& klokkeslett.isBefore(LocalTime.of(16, 05));
 	}
 
 	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers) {

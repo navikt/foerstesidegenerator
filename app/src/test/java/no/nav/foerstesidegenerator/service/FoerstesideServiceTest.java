@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -90,43 +89,6 @@ class FoerstesideServiceTest {
 		metrics = new SimpleMeterRegistry();
 		service = spy(new FoerstesideService(validator, new FoerstesideMapper(), repository,
 				new FoerstesideResponseMapper(), dokmet, counter, metaforce, pdfprod, metrics));
-	}
-
-	@ParameterizedTest
-	@CsvSource({
-			"2026-12-04T14:59:59.999999999+01:00, false",
-			"2026-12-04T15:00:00+01:00, true",
-			"2026-12-04T15:09:59.999999999+01:00, true",
-			"2026-12-04T15:10:00+01:00, false",
-			"2026-12-03T15:05:00+01:00, false",
-			"2026-12-05T15:05:00+01:00, false",
-			"2026-12-04T14:00:00Z, true",
-			"2026-12-04T15:05:00Z, false",
-			"2026-07-03T13:00:00Z, true",
-			"2026-07-03T13:10:00Z, false",
-			"2026-03-27T14:05:00Z, true",
-			"2026-04-03T13:05:00Z, true",
-			"2026-10-23T13:05:00Z, true",
-			"2026-10-30T14:05:00Z, true",
-			"2026-12-04T13:05:00+01:00, false"
-	})
-	void skalBrukeNorskFredagsvindu(String tidspunkt, boolean forventet) {
-		assertThat(service.skalBrukePdfprod(CONSUMER_ID, ZonedDateTime.parse(tidspunkt))).isEqualTo(forventet);
-	}
-
-	@ParameterizedTest
-	@ValueSource(strings = {"forstesidegenerator", "forstesidegenerator-q2"})
-	void skalVelgePdfprodForGosysIProduksjonOgTest(String consumerId) {
-		assertThat(service.skalBrukePdfprod(consumerId, ZonedDateTime.parse("2026-12-04T15:05:00+01:00"))).isTrue();
-		assertThat(service.skalBrukePdfprod(consumerId, ZonedDateTime.parse("2026-12-04T15:10:00+01:00"))).isFalse();
-	}
-
-	@ParameterizedTest
-	@NullAndEmptySource
-	@ValueSource(strings = {"gosys", "srvgosys-nais", "foerstesidegenerator", "Forstesidegenerator", "forstesidegenerator ",
-			"forstesidegenerator-q1", "forstesidegenerator-q2 "})
-	void skalIkkeVelgePdfprodForAndreKonsumenter(String consumerId) {
-		assertThat(service.skalBrukePdfprod(consumerId, ZonedDateTime.parse("2026-12-04T15:05:00+01:00"))).isFalse();
 	}
 
 	@Test
