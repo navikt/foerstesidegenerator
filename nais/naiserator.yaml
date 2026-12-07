@@ -9,8 +9,6 @@ spec:
   envFrom:
     - secret: {{ FOERSTESIDEGENERATOR_SECRET }}
   env:
-    - name: ENVIRONMENT
-      value: "{{ ENVIRONMENT }}"
     - name: JAVA_TRUSTSTORE_OPTIONS
       value: "-Djavax.net.ssl.trustStore=$(NAV_TRUSTSTORE_PATH)
               -Djavax.net.ssl.trustStorePassword=$(NAV_TRUSTSTORE_PASSWORD)"
