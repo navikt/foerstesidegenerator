@@ -1,6 +1,7 @@
 package no.nav.foerstesidegenerator.service;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import no.nav.foerstesidegenerator.api.v1.Adresse;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideRequest;
 import no.nav.foerstesidegenerator.api.v1.code.Foerstesidetype;
 import no.nav.foerstesidegenerator.api.v1.code.Spraakkode;
@@ -134,9 +135,9 @@ class FoerstesideServiceTest {
 		assertThat(sendt.netspostboks()).isEqualTo(fag.getNETSPostboks()).isEqualTo("1400");
 		assertThat(sendt.bruker().brukerid()).isEqualTo(fag.getBruker().getBrukerID());
 		assertThat(sendt.bruker().brukertype()).isEqualTo(fag.getBruker().getBrukertype().value());
-		assertThat(sendt.adresse().adresselinje1()).isEqualTo(fag.getAdresse().getAdresselinje1());
-		assertThat(sendt.adresse().postnummer()).isEqualTo(fag.getAdresse().getPostNr());
-		assertThat(sendt.adresse().poststed()).isEqualTo(fag.getAdresse().getPoststed());
+		assertThat(sendt.adresse()).isEqualTo(new PdfprodRequest.Adresse(fag.getAdresse().getAdresselinje1(),
+				fag.getAdresse().getAdresselinje2(), fag.getAdresse().getAdresselinje3(),
+				fag.getAdresse().getPostNr(), fag.getAdresse().getPoststed()));
 		assertThat(sendt.dokumentlisteFoersteside()).containsExactlyElementsOf(request.getDokumentlisteFoersteside());
 		verifyNoInteractions(dokmet, metaforce);
 		verify(service).skalBrukePdfprod(eq(CONSUMER_ID), any(ZonedDateTime.class));
@@ -148,17 +149,36 @@ class FoerstesideServiceTest {
 		brukPdfprod();
 		when(pdfprod.genererPdf(any())).thenReturn(PDFPROD_PDF);
 		var request = createBaseRequest().bruker(null).ukjentBrukerPersoninfo("Informasjon om ukjent bruker")
-				.adresse(null).netsPostboks("4444").dokumentlisteFoersteside(List.of()).build();
+				.adresse(null).netsPostboks("1402").dokumentlisteFoersteside(List.of()).build();
 
 		service.createFoersteside(request, headers());
 
 		var captor = ArgumentCaptor.forClass(PdfprodRequest.class);
 		verify(pdfprod).genererPdf(captor.capture());
 		assertThat(captor.getValue().bruker()).isNull();
-		assertThat(captor.getValue().adresse()).isNull();
-		assertThat(captor.getValue().netspostboks()).isEqualTo("4444");
+		assertThat(captor.getValue().adresse())
+				.isEqualTo(new PdfprodRequest.Adresse("Nav skanning", "Postboks 1402", null, "0109", "Oslo"));
+		assertThat(captor.getValue().netspostboks()).isEqualTo("1402");
 		assertThat(captor.getValue().ukjentBrukerPersoninfo()).isEqualTo(request.getUkjentBrukerPersoninfo());
 		assertThat(captor.getValue().dokumentlisteFoersteside()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {" "})
+	void skalSendeStandardadresseNarAdresselinje1Mangler(String adresselinje1) {
+		brukPdfprod();
+		when(pdfprod.genererPdf(any())).thenReturn(PDFPROD_PDF);
+		var request = createBaseRequest()
+				.adresse(Adresse.builder().adresselinje1(adresselinje1).postnummer("0123").poststed("Oslo").build())
+				.netsPostboks("1402").build();
+
+		service.createFoersteside(request, headers());
+
+		var captor = ArgumentCaptor.forClass(PdfprodRequest.class);
+		verify(pdfprod).genererPdf(captor.capture());
+		assertThat(captor.getValue().adresse())
+				.isEqualTo(new PdfprodRequest.Adresse("Nav skanning", "Postboks 1402", null, "0109", "Oslo"));
 	}
 
 	@ParameterizedTest

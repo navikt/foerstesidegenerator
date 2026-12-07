@@ -169,7 +169,9 @@ public class FoerstesideService {
 				.strekkode2(fag.getStrekkode2())
 				.netspostboks(fag.getNETSPostboks())
 				.bruker(bruker == null ? null : new PdfprodRequest.Bruker(bruker.getBrukertype().value(), bruker.getBrukerID()))
-				.adresse(adresse == null ? null : new PdfprodRequest.Adresse(adresse.getAdresselinje1(),
+				.adresse(adresse == null
+						? new PdfprodRequest.Adresse("Nav skanning", "Postboks " + fag.getNETSPostboks(), null, "0109", "Oslo")
+						: new PdfprodRequest.Adresse(adresse.getAdresselinje1(),
 						adresse.getAdresselinje2(), adresse.getAdresselinje3(), adresse.getPostNr(), adresse.getPoststed()))
 				.ukjentBrukerPersoninfo(fag.getUkjentBrukerPersoninfo())
 				.dokumentlisteFoersteside(fag.getDokumentListe() == null ? List.of()
