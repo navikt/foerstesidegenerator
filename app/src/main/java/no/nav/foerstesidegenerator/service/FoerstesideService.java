@@ -39,7 +39,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static java.lang.String.format;
-import static java.time.DayOfWeek.FRIDAY;
+import static java.time.DayOfWeek.MONDAY;
 import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.service.support.LuhnCheckDigitHelper.validateLoepenummerWithCheckDigit;
@@ -126,9 +126,9 @@ public class FoerstesideService {
 		}
 		ZonedDateTime norskTid = mottatt.withZoneSameInstant(OSLO);
 		LocalTime klokkeslett = norskTid.toLocalTime();
-		return norskTid.getDayOfWeek() == FRIDAY
-				&& !klokkeslett.isBefore(LocalTime.of(15, 55))
-				&& klokkeslett.isBefore(LocalTime.of(16, 05));
+		return norskTid.getDayOfWeek() == MONDAY
+				&& !klokkeslett.isBefore(LocalTime.of(10, 5))
+				&& klokkeslett.isBefore(LocalTime.of(10, 15));
 	}
 
 	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers) {
