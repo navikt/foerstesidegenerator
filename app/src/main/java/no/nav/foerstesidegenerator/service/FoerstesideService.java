@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 import static java.lang.String.format;
+import static java.time.DayOfWeek.WEDNESDAY;
 import static java.time.DayOfWeek.FRIDAY;
 import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
