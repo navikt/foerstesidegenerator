@@ -98,7 +98,6 @@ class FoerstesideMapperTest {
 		assertEquals(Arkivsaksystem.PSAK.name(), domain.getArkivsaksystem());
 		assertEquals(SAK_REF, domain.getArkivsaksnummer());
 		assertEquals("MockConsumer", domain.getFoerstesideOpprettetAv());
-		assertEquals();
 	}
 
 	@ParameterizedTest
