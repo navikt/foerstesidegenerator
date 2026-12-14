@@ -1,12 +1,9 @@
 package no.nav.foerstesidegenerator.repository;
 
-import jakarta.persistence.EntityManager;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMetadata;
 import no.nav.foerstesidegenerator.itest.config.RepositoryTestConfig;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -18,7 +15,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.BRUKER_ID;
-import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.UKJENT_BRUKER_PERSONINFO;
 import static no.nav.foerstesidegenerator.itest.AbstractIT.ELDRE_ENN_6_MAANEDER;
 import static no.nav.foerstesidegenerator.itest.AbstractIT.NYERE_ENN_6_MAANEDER;
