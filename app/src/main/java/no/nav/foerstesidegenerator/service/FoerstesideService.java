@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 
 import static java.lang.String.format;
+import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.METAFORCE;
 import static no.nav.foerstesidegenerator.service.support.LuhnCheckDigitHelper.validateLoepenummerWithCheckDigit;
 import static no.nav.foerstesidegenerator.util.SafeLoggingUtil.removeUnsafeChars;
 
@@ -65,7 +66,7 @@ public class FoerstesideService {
 		postFoerstesideRequestValidator.validate(request, headers);
 
 		Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
-		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers);
+		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, METAFORCE);
 		CreateDocumentResponseTo document = genererPdfFraMetaforce(foersteside, dokumentproduksjonsinfo);
 
 		log.info("Ny førsteside med løpenummer={} har blitt generert", foersteside.getLoepenummer());
@@ -75,9 +76,9 @@ public class FoerstesideService {
 				.build();
 	}
 
-	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers) {
+	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers, String pdfgenerator) {
 		String loepenummer = foerstesideCounterService.hentLoepenummer();
-		Foersteside foersteside = foerstesideMapper.map(request, loepenummer, headers);
+		Foersteside foersteside = foerstesideMapper.map(request, loepenummer, headers, pdfgenerator);
 		foerstesideRepository.save(foersteside);
 		return foersteside;
 	}
