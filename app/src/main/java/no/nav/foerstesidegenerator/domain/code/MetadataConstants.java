@@ -28,6 +28,7 @@ public final class MetadataConstants {
 	public static final String DOKUMENT_LISTE_FOERSTESIDE = "dokumentlisteFoersteside";
 	public static final String FOERSTESIDE_OPPRETTET_AV = "foersteside_opprettet_av";
 	public static final String PDF_GENERATOR = "pdfGenerator";
+	public static final String METAFORCE = "MetaForce";
 
 	private MetadataConstants() {
 		//no-op
