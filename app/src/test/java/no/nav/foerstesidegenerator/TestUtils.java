@@ -317,7 +317,6 @@ public class TestUtils {
 		createMetadata(foersteside, ARKIVSAKSYSTEM, Arkivsaksystem.PSAK.name());
 		createMetadata(foersteside, ARKIVSAKSNUMMER, SAK_REF);
 		createMetadata(foersteside, FOERSTESIDE_OPPRETTET_AV, CONSUMER_ID);
-		createMetadata(foersteside, PDF_GENERATOR, "MetaForce");
 		return foersteside;
 	}
 
