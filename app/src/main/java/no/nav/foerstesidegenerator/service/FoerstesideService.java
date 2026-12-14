@@ -13,7 +13,6 @@ import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentResp
 import no.nav.foerstesidegenerator.consumer.metaforce.support.XMLTransformer;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMapper;
-import no.nav.foerstesidegenerator.domain.FoerstesideMetadata;
 import no.nav.foerstesidegenerator.exception.FoerstesideNotFoundException;
 import no.nav.foerstesidegenerator.exception.InvalidLoepenummerException;
 import no.nav.foerstesidegenerator.repository.FoerstesideRepository;
@@ -26,7 +25,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 
 import static java.lang.String.format;
-import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.service.support.LuhnCheckDigitHelper.validateLoepenummerWithCheckDigit;
 import static no.nav.foerstesidegenerator.util.SafeLoggingUtil.removeUnsafeChars;
 
@@ -67,10 +65,8 @@ public class FoerstesideService {
 		postFoerstesideRequestValidator.validate(request, headers);
 
 		Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
-		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers);
+		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, "MetaForce");
 		CreateDocumentResponseTo document = genererPdfFraMetaforce(foersteside, dokumentproduksjonsinfo);
-		foersteside.addFoerstesideMetadata(new FoerstesideMetadata(foersteside, PDF_GENERATOR, "MetaForce"));
-		foerstesideRepository.save(foersteside);
 
 		log.info("Ny førsteside med løpenummer={} har blitt generert", foersteside.getLoepenummer());
 		return PostFoerstesideResponse.builder()
@@ -79,9 +75,9 @@ public class FoerstesideService {
 				.build();
 	}
 
-	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers) {
+	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers, String pdfgenerator) {
 		String loepenummer = foerstesideCounterService.hentLoepenummer();
-		Foersteside foersteside = foerstesideMapper.map(request, loepenummer, headers);
+		Foersteside foersteside = foerstesideMapper.map(request, loepenummer, headers, pdfgenerator);
 		foerstesideRepository.save(foersteside);
 		return foersteside;
 	}

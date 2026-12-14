@@ -72,7 +72,7 @@ class FoerstesideMapperTest {
 	void shouldMapRequestWithAdresse() {
 		PostFoerstesideRequest request = createRequestWithAdresse();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 
 		assertEquals(ADR_LINJE_1, domain.getAdresselinje1());
 		assertNull(domain.getAdresselinje2());
@@ -98,6 +98,7 @@ class FoerstesideMapperTest {
 		assertEquals(Arkivsaksystem.PSAK.name(), domain.getArkivsaksystem());
 		assertEquals(SAK_REF, domain.getArkivsaksnummer());
 		assertEquals("MockConsumer", domain.getFoerstesideOpprettetAv());
+		assertEquals();
 	}
 
 	@ParameterizedTest
@@ -110,7 +111,7 @@ class FoerstesideMapperTest {
 						.build())
 				.build();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 
 		assertEquals(avsenderIdType.name(), domain.getAvsenderIdType());
 	}
@@ -119,7 +120,7 @@ class FoerstesideMapperTest {
 	void shouldMapRequestWithNetsPostboks() {
 		PostFoerstesideRequest request = createRequestWithNetsPostboks();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 		assertNull(domain.getAdresselinje1());
 		assertNull(domain.getAdresselinje2());
 		assertNull(domain.getAdresselinje3());
@@ -131,7 +132,7 @@ class FoerstesideMapperTest {
 	@Test
 	void shouldMapFoerstesideTypeNAV_Intern() {
 		PostFoerstesideRequest request = TestUtils.createRequestWithFoerstesideTypeNav_Intern();
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 		assertEquals(NAV_INTERN.name(), domain.getFoerstesidetype());
 	}
 
@@ -139,7 +140,7 @@ class FoerstesideMapperTest {
 	void shouldMapUkjentBrukerPersoninfoIfBrukersIsAbsent() {
 		PostFoerstesideRequest request = createRequestWithoutBruker("something");
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 		assertNull(domain.getBrukerId());
 		assertNull(domain.getBrukerType());
 		assertNotNull(domain.getUkjentBrukerPersoninfo());
@@ -150,7 +151,7 @@ class FoerstesideMapperTest {
 	void shouldMapEttersendelse() {
 		PostFoerstesideRequest request = createRequestEttersendelse();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 
 		assertTrue(domain.getNavSkjemaId().startsWith("NAVe"));
 	}
@@ -160,7 +161,7 @@ class FoerstesideMapperTest {
 	void shouldMapFagomraade(FagomradeCode tema) {
 		PostFoerstesideRequest request = createRequestWithTema(tema.name());
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 
 		assertThat(domain.getTema()).isEqualTo(tema.name());
 	}
@@ -171,7 +172,7 @@ class FoerstesideMapperTest {
 		requestHeaders.add(NAV_CONSUMER_ID, "MockConsumer");
 		PostFoerstesideRequest request = createRequestWithAdresse();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders, "MetaForce");
 
 		assertEquals("MockConsumer", domain.getFoerstesideOpprettetAv());
 	}
@@ -184,7 +185,7 @@ class FoerstesideMapperTest {
 		requestHeaders.add(headerName, "MockConsumer");
 		PostFoerstesideRequest request = createRequestWithAdresse();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders, "MetaForce");
 
 		assertNull(domain.getFoerstesideOpprettetAv());
 	}
@@ -195,7 +196,7 @@ class FoerstesideMapperTest {
 		requestHeaders.add(NAV_CONSUMER_ID, "");
 		PostFoerstesideRequest request = createRequestWithAdresse();
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, requestHeaders, "MetaForce");
 
 		assertNull(domain.getFoerstesideOpprettetAv());
 	}
@@ -206,7 +207,7 @@ class FoerstesideMapperTest {
 		requestHeaders.add(NAV_CONSUMER_ID, "");
 		PostFoerstesideRequest request = createRequestWithInvalidBrukerId(BRUKER_ID_INVALID);
 
-		Foersteside map = mapper.map(request, LOEPENUMMER, requestHeaders);
+		Foersteside map = mapper.map(request, LOEPENUMMER, requestHeaders, "MetaForce");
 
 		assertNotNull(map);
 	}
@@ -215,7 +216,7 @@ class FoerstesideMapperTest {
 	void shouldMapBrukerIdWhenValidAndContainsSpace() {
 		PostFoerstesideRequest request = createRequestWithBrukerId("140366 09142");
 
-		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS);
+		Foersteside domain = mapper.map(request, LOEPENUMMER, DEFAULT_HEADERS, "MetaForce");
 
 		assertEquals(BRUKER_ID_PERSON, domain.getBrukerId());
 		assertEquals(BrukerType.PERSON.name(), domain.getBrukerType());

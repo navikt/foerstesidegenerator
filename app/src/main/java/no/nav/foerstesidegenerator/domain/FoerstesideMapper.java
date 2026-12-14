@@ -35,6 +35,7 @@ import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.FOERSTES
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.NAV_SKJEMA_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.NETS_POSTBOKS;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.OVERSKRIFTSTITTEL;
+import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.POSTNUMMER;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.POSTSTED;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.SPRAAKKODE;
@@ -50,7 +51,7 @@ public class FoerstesideMapper {
 
 	private static final String NAV_PREFIX = "NAV ";
 
-	public Foersteside map(PostFoerstesideRequest request, String loepenummer, HttpHeaders headers) {
+	public Foersteside map(PostFoerstesideRequest request, String loepenummer, HttpHeaders headers, String pdfgenerator) {
 		Foersteside foersteside = new Foersteside();
 		foersteside.setDatoOpprettet(LocalDateTime.now());
 		foersteside.setUthentet(0);
@@ -83,6 +84,7 @@ public class FoerstesideMapper {
 		addMetadata(foersteside, FOERSTESIDETYPE, request.getFoerstesidetype().name());
 		addMetadata(foersteside, ENHETSNUMMER, request.getEnhetsnummer());
 		mapOpprettetAv(foersteside, headers);
+		addMetadata(foersteside, PDF_GENERATOR, pdfgenerator);
 		if (request.getArkivsak() != null) {
 			mapSak(foersteside, request.getArkivsak());
 		}
