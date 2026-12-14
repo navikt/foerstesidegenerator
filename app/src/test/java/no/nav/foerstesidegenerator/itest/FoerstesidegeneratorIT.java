@@ -90,6 +90,7 @@ class FoerstesidegeneratorIT extends AbstractIT {
 		assertThat(foersteside.getArkivsaksnummer()).isEqualTo("ref");
 		assertThat(foersteside.getDokumentlisteFoersteside()).isEqualTo("første tittel;andre tittel");
 		assertThat(foersteside.getFoerstesideOpprettetAv()).isEqualTo("srvtest");
+		assertThat(foersteside.getPdfGenerator()).isEqualTo("MetaForce");
 	}
 
 	@Test

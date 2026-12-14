@@ -31,6 +31,7 @@ import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.FOERSTES
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.NAV_SKJEMA_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.NETS_POSTBOKS;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.OVERSKRIFTSTITTEL;
+import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.POSTNUMMER;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.POSTSTED;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.SPRAAKKODE;
@@ -316,6 +317,7 @@ public class TestUtils {
 		createMetadata(foersteside, ARKIVSAKSYSTEM, Arkivsaksystem.PSAK.name());
 		createMetadata(foersteside, ARKIVSAKSNUMMER, SAK_REF);
 		createMetadata(foersteside, FOERSTESIDE_OPPRETTET_AV, CONSUMER_ID);
+		createMetadata(foersteside, PDF_GENERATOR, "MetaForce");
 		return foersteside;
 	}
 

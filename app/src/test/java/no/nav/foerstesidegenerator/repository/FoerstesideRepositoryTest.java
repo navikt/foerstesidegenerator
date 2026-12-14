@@ -33,25 +33,6 @@ class FoerstesideRepositoryTest {
 	@Autowired
 	private FoerstesideRepository foerstesideRepository;
 
-	@Autowired
-	private EntityManager entityManager;
-
-	@ParameterizedTest
-	@ValueSource(booleans = {false, true})
-	void skalLagreGeneratorMetadataEtterGenerering(boolean detached) {
-		var foersteside = foerstesideRepository.save(lagFoerstesideUtenMetadata("2026120400001", LocalDateTime.now()));
-		entityManager.flush();
-		if (detached) {
-			entityManager.detach(foersteside);
-		}
-		foersteside.addFoerstesideMetadata(new FoerstesideMetadata(foersteside, PDF_GENERATOR, "MetaForce"));
-		foerstesideRepository.save(foersteside);
-		entityManager.flush();
-		entityManager.clear();
-
-		assertThat(foerstesideRepository.findByLoepenummer("2026120400001").orElseThrow().getPdfGenerator()).isEqualTo("MetaForce");
-	}
-
 	@Test
 	public void skalMaskereBrukerIdIFoerstesideMetadata() {
 		var eldreEnn6MaanederMedBrukerId = lagFoerstesideMedMetadata("1123", ELDRE_ENN_6_MAANEDER, BRUKER_ID, "01234567890");
