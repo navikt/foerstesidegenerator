@@ -114,12 +114,12 @@ class FoerstesideServiceTest {
 			"2026-12-04T13:05:00+01:00, MetaForce"
 	})
 	void skalBrukeNorskFredagsvindu(String tidspunkt, String forventet) {
-		assertThat(service.skalBrukePdfprod(CONSUMER_ID, ZonedDateTime.parse(tidspunkt))).isEqualTo(forventet);
+		assertThat(service.velgPdfGenerator(CONSUMER_ID, ZonedDateTime.parse(tidspunkt))).isEqualTo(forventet);
 	}
 
 	@Test
 	void skalBrukeMetaforceOgRegistrereGeneratorUtenforTidsvinduet() {
-		doReturn(METAFORCE).when(service).skalBrukePdfprod(eq(CONSUMER_ID), any(ZonedDateTime.class));
+		doReturn(METAFORCE).when(service).velgPdfGenerator(eq(CONSUMER_ID), any(ZonedDateTime.class));
 		when(counter.hentLoepenummer()).thenReturn(LOEPENUMMER);
 		stubMetaforce();
 
@@ -165,7 +165,7 @@ class FoerstesideServiceTest {
 				fag.getAdresse().getPostNr(), fag.getAdresse().getPoststed()));
 		assertThat(sendt.dokumentlisteFoersteside()).containsExactlyElementsOf(request.getDokumentlisteFoersteside());
 		verifyNoInteractions(dokmet, metaforce);
-		verify(service).skalBrukePdfprod(eq(CONSUMER_ID), any(ZonedDateTime.class));
+		verify(service).velgPdfGenerator(eq(CONSUMER_ID), any(ZonedDateTime.class));
 		assertMetrikk("pdfProd", "success");
 	}
 
@@ -303,12 +303,12 @@ class FoerstesideServiceTest {
 		assertThatThrownBy(() -> service.createFoersteside(request, headers)).isInstanceOf(InvalidRequestException.class);
 
 		verifyNoInteractions(counter, repository, dokmet, metaforce, pdfprod);
-		verify(service, never()).skalBrukePdfprod(any(), any());
+		verify(service, never()).velgPdfGenerator(any(), any());
 	}
 
 	private void brukPdfprod() {
 		when(counter.hentLoepenummer()).thenReturn(LOEPENUMMER);
-		doReturn(PDFPROD).when(service).skalBrukePdfprod(eq(CONSUMER_ID), any(ZonedDateTime.class));
+		doReturn(PDFPROD).when(service).velgPdfGenerator(eq(CONSUMER_ID), any(ZonedDateTime.class));
 	}
 
 	private void stubMetaforce() {

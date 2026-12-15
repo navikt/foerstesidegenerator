@@ -11,13 +11,11 @@ import no.nav.foerstesidegenerator.consumer.dokmet.Dokumentproduksjonsinfo;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceBrevdataMapper;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceConsumer;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentRequestTo;
-import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentResponseTo;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.XMLTransformer;
 import no.nav.foerstesidegenerator.consumer.pdfprod.PdfprodConsumer;
 import no.nav.foerstesidegenerator.consumer.pdfprod.PdfprodRequest;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMapper;
-import no.nav.foerstesidegenerator.domain.FoerstesideMetadata;
 import no.nav.foerstesidegenerator.exception.FoerstesideGeneratorTechnicalException;
 import no.nav.foerstesidegenerator.exception.FoerstesideNotFoundException;
 import no.nav.foerstesidegenerator.exception.InvalidLoepenummerException;
@@ -38,10 +36,8 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import static java.lang.String.format;
-import static java.time.DayOfWeek.WEDNESDAY;
 import static java.time.DayOfWeek.FRIDAY;
 import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
@@ -94,7 +90,7 @@ public class FoerstesideService {
 		ZonedDateTime mottatt = ZonedDateTime.now(OSLO);
 		postFoerstesideRequestValidator.validate(request, headers);
 
-		String pdfGenerator = skalBrukePdfprod(headers.getFirst(NAV_CONSUMER_ID), mottatt);
+		String pdfGenerator = velgPdfGenerator(headers.getFirst(NAV_CONSUMER_ID), mottatt);
 
 		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, pdfGenerator);
 		BrevdataType brevdata = metaforceBrevdataMapper.map(foersteside);
@@ -108,7 +104,7 @@ public class FoerstesideService {
 				meterRegistry.counter("foersteside.pdf.fallback").increment();
 				pdf = genererPdfFraMetaforce(brevdata);
 				pdfGenerator = METAFORCE;
-				oppdaterPdfGenerator(foersteside, pdfGenerator);
+				oppdaterPdfGeneratorMetadata(foersteside, pdfGenerator);
 			}
 		} else {
 			pdf = genererPdfFraMetaforce(brevdata);
@@ -122,7 +118,7 @@ public class FoerstesideService {
 				.build();
 	}
 
-	private void oppdaterPdfGenerator(Foersteside foersteside, String pdfGenerator) {
+	private void oppdaterPdfGeneratorMetadata(Foersteside foersteside, String pdfGenerator) {
 		foersteside.getFoerstesideMetadata().stream()
 				.filter(metadata -> PDF_GENERATOR.equals(metadata.getKey()))
 				.findFirst()
@@ -131,7 +127,7 @@ public class FoerstesideService {
 		foerstesideRepository.save(foersteside);
 	}
 
-	String skalBrukePdfprod(String consumerId, ZonedDateTime mottatt) {
+	String velgPdfGenerator(String consumerId, ZonedDateTime mottatt) {
 		if (!("forstesidegenerator".equals(consumerId) || "forstesidegenerator-q2".equals(consumerId))) {
 			return METAFORCE;
 		}
