@@ -123,6 +123,35 @@ class PdfprodConsumerTest {
 	}
 
 	@Test
+	void skalSendeDokumentlisteOgUkjentBrukerTilTilpassetMal() {
+		server.expect(requestTo(URL))
+				.andExpect(content().json("""
+						{
+						  "spraakkode": "nb",
+						  "foerstesidetype": "SKJEMA",
+						  "overskriftstittel": "Tittel",
+						  "lopenummer": "20261118052459",
+						  "strekkode2": "*2026111805245914008*",
+						  "netspostboks": "1400",
+						  "ukjentBrukerPersoninfo": "Informasjon om ukjent bruker",
+						  "dokumentlisteFoersteside": ["Dokument", "Vedlegg"]
+						}
+						""", STRICT))
+				.andRespond(withSuccess(PDF, APPLICATION_PDF));
+
+		consumer.genererPdf(PdfprodRequest.builder()
+				.spraakkode("nb")
+				.foerstesidetype("SKJEMA")
+				.overskriftstittel("Tittel")
+				.lopenummer("20261118052459")
+				.strekkode2("*2026111805245914008*")
+				.netspostboks("1400")
+				.ukjentBrukerPersoninfo("Informasjon om ukjent bruker")
+				.dokumentlisteFoersteside(List.of("Dokument", "Vedlegg"))
+				.build());
+	}
+
+	@Test
 	void skalPropagereServerfeilUtenRetry() {
 		server.expect(requestTo(URL)).andRespond(withStatus(SERVICE_UNAVAILABLE));
 
