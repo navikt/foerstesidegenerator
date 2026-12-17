@@ -90,7 +90,7 @@ public class FoerstesideService {
 		ZonedDateTime mottatt = ZonedDateTime.now(OSLO);
 		postFoerstesideRequestValidator.validate(request, headers);
 
-		String pdfGenerator = velgPdfGenerator(headers.getFirst(NAV_CONSUMER_ID), mottatt);
+		String pdfGenerator = velgPdfGenerator(mottatt);
 
 		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, pdfGenerator);
 		BrevdataType brevdata = metaforceBrevdataMapper.map(foersteside);
@@ -127,10 +127,7 @@ public class FoerstesideService {
 		foerstesideRepository.save(foersteside);
 	}
 
-	String velgPdfGenerator(String consumerId, ZonedDateTime mottatt) {
-		if (!("forstesidegenerator".equals(consumerId) || "forstesidegenerator-q2".equals(consumerId))) {
-			return METAFORCE;
-		}
+	String velgPdfGenerator(ZonedDateTime mottatt) {
 		ZonedDateTime norskTid = mottatt.withZoneSameInstant(OSLO);
 		LocalTime klokkeslett = norskTid.toLocalTime();
 		if(norskTid.getDayOfWeek() == FRIDAY
