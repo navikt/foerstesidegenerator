@@ -198,11 +198,11 @@ public class FoerstesideService {
 			int status = e.getStatusCode().value();
 			// Feilresponsen kan inneholde dokumentinnhold og skal ikke logges eller returneres.
 			if (e.getStatusCode().is5xxServerError() || status == 408 || status == 429) {
-				throw new PdfprodTechnicalException("pdfProd feilet med HTTP-status=" + status);
+				throw new PdfprodTechnicalException("pdfProd feilet med HTTP-status=" + status, e);
 			}
-			throw new FoerstesideGeneratorTechnicalException("pdfProd avviste genereringen med HTTP-status=" + status, null);
+			throw new FoerstesideGeneratorTechnicalException("pdfProd avviste genereringen med HTTP-status=" + status, e);
 		} catch (ResourceAccessException e) {
-			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfProd");
+			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfProd", e);
 		} finally {
 			timer.stop(meterRegistry.timer("foersteside.pdf.generering",
 					"generator", PDFPROD, "resultat", resultat));
