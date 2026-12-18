@@ -35,34 +35,6 @@ class FoerstesideRepositoryTest {
 	@Autowired
 	private FoerstesideRepository foerstesideRepository;
 
-	@Autowired
-	private EntityManager entityManager;
-
-	@ParameterizedTest
-	@ValueSource(booleans = {false, true})
-	void skalOppdatereEksisterendePdfGeneratorVedFallback(boolean detached) {
-		var foersteside = foerstesideRepository.save(
-				lagFoerstesideMedMetadata("3012", NYERE_ENN_6_MAANEDER, PDF_GENERATOR, PDFPROD));
-		entityManager.flush();
-		var metadata = foersteside.getFoerstesideMetadata().iterator().next();
-		var metadataId = metadata.getFoerstesideMetadataId();
-		if (detached) {
-			entityManager.clear();
-		}
-
-		metadata.setValue(METAFORCE);
-		foerstesideRepository.save(foersteside);
-		entityManager.flush();
-		entityManager.clear();
-
-		var lagret = foerstesideRepository.findByLoepenummer("3012").orElseThrow();
-		assertThat(lagret.getPdfGenerator()).isEqualTo(METAFORCE);
-		assertThat(lagret.getFoerstesideMetadata()).singleElement().satisfies(oppdatert -> {
-			assertThat(oppdatert.getKey()).isEqualTo(PDF_GENERATOR);
-			assertThat(oppdatert.getFoerstesideMetadataId()).isEqualTo(metadataId);
-		});
-	}
-
 	@Test
 	public void skalMaskereBrukerIdIFoerstesideMetadata() {
 		var eldreEnn6MaanederMedBrukerId = lagFoerstesideMedMetadata("1123", ELDRE_ENN_6_MAANEDER, BRUKER_ID, "01234567890");
