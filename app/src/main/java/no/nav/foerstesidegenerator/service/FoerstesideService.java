@@ -4,41 +4,28 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.foerstesidegenerator.api.v1.FoerstesideResponse;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideRequest;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideResponse;
+import no.nav.foerstesidegenerator.config.properties.FoerstesidegeneratorProperties;
 import no.nav.foerstesidegenerator.consumer.dokmet.DokmetService;
 import no.nav.foerstesidegenerator.consumer.dokmet.Dokumentproduksjonsinfo;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceBrevdataMapper;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceConsumer;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentRequestTo;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.XMLTransformer;
-import no.nav.foerstesidegenerator.consumer.pdfprod.PdfprodConsumer;
-import no.nav.foerstesidegenerator.consumer.pdfprod.PdfprodRequest;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMapper;
-import no.nav.foerstesidegenerator.exception.FoerstesideGeneratorTechnicalException;
 import no.nav.foerstesidegenerator.exception.FoerstesideNotFoundException;
 import no.nav.foerstesidegenerator.exception.InvalidLoepenummerException;
-import no.nav.foerstesidegenerator.exception.PdfprodTechnicalException;
 import no.nav.foerstesidegenerator.repository.FoerstesideRepository;
 import no.nav.foerstesidegenerator.service.support.FoerstesideResponseMapper;
 import no.nav.foerstesidegenerator.service.support.PostFoerstesideRequestValidator;
 import no.nav.foerstesidegenerator.xml.jaxb.gen.BrevdataType;
-import no.nav.foerstesidegenerator.xml.jaxb.gen.DokumentType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.List;
-import java.util.Locale;
 
 import static java.lang.String.format;
-import static java.time.DayOfWeek.FRIDAY;
 import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
-import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDF_GENERATOR;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.METAFORCE;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDFPROD;
 import static no.nav.foerstesidegenerator.service.support.LuhnCheckDigitHelper.validateLoepenummerWithCheckDigit;
@@ -50,8 +37,8 @@ public class FoerstesideService {
 
 	private static final int LOEPENUMMER_LENGTH = 13;
 	private static final int LOEPENUMMER_LENGTH_WITH_CHECK_DIGIT = 14;
-	private static final ZoneId OSLO = ZoneId.of("Europe/Oslo");
 
+	private final FoerstesidegeneratorProperties foerstesidegeneratorProperties;
 	private final PostFoerstesideRequestValidator postFoerstesideRequestValidator;
 	private final FoerstesideMapper foerstesideMapper;
 	private final FoerstesideRepository foerstesideRepository;
@@ -60,16 +47,18 @@ public class FoerstesideService {
 	private final MetaforceConsumer metaforceConsumer;
 	private final MetaforceBrevdataMapper metaforceBrevdataMapper;
 	private final FoerstesideCounterService foerstesideCounterService;
-	private final PdfprodConsumer pdfprodConsumer;
+	private final PdfprodService pdfprodService;
 
-	public FoerstesideService(final PostFoerstesideRequestValidator postFoerstesideRequestValidator,
+	public FoerstesideService(final FoerstesidegeneratorProperties foerstesidegeneratorProperties,
+							  final PostFoerstesideRequestValidator postFoerstesideRequestValidator,
 							  final FoerstesideMapper foerstesideMapper,
 							  final FoerstesideRepository foerstesideRepository,
 							  final FoerstesideResponseMapper foerstesideResponseMapper,
 							  DokmetService dokmetService,
 							  final FoerstesideCounterService foerstesideCounterService,
 							  final MetaforceConsumer metaforceConsumer,
-							  final PdfprodConsumer pdfprodConsumer) {
+							  final PdfprodService pdfprodService) {
+		this.foerstesidegeneratorProperties = foerstesidegeneratorProperties;
 		this.postFoerstesideRequestValidator = postFoerstesideRequestValidator;
 		this.foerstesideMapper = foerstesideMapper;
 		this.foerstesideRepository = foerstesideRepository;
@@ -78,31 +67,18 @@ public class FoerstesideService {
 		this.metaforceConsumer = metaforceConsumer;
 		this.foerstesideCounterService = foerstesideCounterService;
 		this.metaforceBrevdataMapper = new MetaforceBrevdataMapper();
-		this.pdfprodConsumer = pdfprodConsumer;
+		this.pdfprodService = pdfprodService;
 	}
 
 	public PostFoerstesideResponse createFoersteside(PostFoerstesideRequest request, HttpHeaders headers) {
-		ZonedDateTime mottatt = ZonedDateTime.now(OSLO);
 		postFoerstesideRequestValidator.validate(request, headers);
 
-		String pdfGenerator = velgPdfGenerator(mottatt);
+		String pdfGenerator = velgPdfGenerator(headers.getFirst(NAV_CONSUMER_ID));
 
 		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, pdfGenerator);
-		BrevdataType brevdata = metaforceBrevdataMapper.map(foersteside);
+		BrevdataType brevdataType = metaforceBrevdataMapper.map(foersteside);
 
-		byte[] pdf;
-		if (PDFPROD.equals(pdfGenerator)) {
-			try {
-				pdf = genererPdfFraPdfprod(brevdata);
-			} catch (PdfprodTechnicalException e) {
-				log.warn("pdfprod feilet teknisk. Forsøker MetaForce med samme løpenummer. Årsak={}", e.getMessage());
-				pdf = genererPdfFraMetaforce(brevdata);
-				pdfGenerator = METAFORCE;
-				oppdaterPdfGeneratorMetadata(foersteside, pdfGenerator);
-			}
-		} else {
-			pdf = genererPdfFraMetaforce(brevdata);
-		}
+		byte[] pdf = genererPdf(pdfGenerator, foersteside, brevdataType);
 
 		log.info("Ny førsteside med løpenummer={} har blitt generert med pdfGenerator={}",
 				foersteside.getLoepenummer(), pdfGenerator);
@@ -112,24 +88,14 @@ public class FoerstesideService {
 				.build();
 	}
 
-	private void oppdaterPdfGeneratorMetadata(Foersteside foersteside, String pdfGenerator) {
-		foersteside.getFoerstesideMetadata().stream()
-				.filter(metadata -> PDF_GENERATOR.equals(metadata.getKey()))
-				.findFirst()
-				.orElseThrow(() -> new IllegalStateException("Mangler pdfGenerator-metadata ved oppdatering"))
-				.setValue(pdfGenerator);
-		foerstesideRepository.save(foersteside);
-	}
-
-	String velgPdfGenerator(ZonedDateTime mottatt) {
-		ZonedDateTime norskTid = mottatt.withZoneSameInstant(OSLO);
-		LocalTime klokkeslett = norskTid.toLocalTime();
-		if(norskTid.getDayOfWeek() == FRIDAY
-				&& !klokkeslett.isBefore(LocalTime.of(15, 0))
-				&& klokkeslett.isBefore(LocalTime.of(15, 10)))
+	private String velgPdfGenerator(String consumerId) {
+		if(foerstesidegeneratorProperties.isPdfprod() && isGosys(consumerId))
 			return PDFPROD;
 		return METAFORCE;
+	}
 
+	private boolean isGosys(String consumerId){
+		return "forstesidegenerator".equals(consumerId) || "forstesidegenerator-q2".equals(consumerId);
 	}
 
 	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers, String pdfgenerator) {
@@ -139,53 +105,25 @@ public class FoerstesideService {
 		return foersteside;
 	}
 
-	private byte[] genererPdfFraMetaforce(BrevdataType brevdata) {
-			Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
-			CreateDocumentRequestTo metaforceRequest = new CreateDocumentRequestTo(
-					dokumentproduksjonsinfo.malLogikkFil(),
-					dokumentproduksjonsinfo.ikkeRedigerbarMalId(),
-					XMLTransformer.transformXML(brevdata));
-			byte[] pdf = metaforceConsumer.createDocument(metaforceRequest).getDocumentData();
-			return pdf;
-			//TODO: se på metoden, og logg at kall til MF har startet og fullført
+	private byte[] genererPdf(String pdfGenerator, Foersteside foersteside, BrevdataType brevdataType) {
+		byte[] pdf;
+		if (PDFPROD.equals(pdfGenerator)) {
+			log.info("Mottatt kall til å generere førsteside med løpenummer={} vha pdfprod", foersteside.getLoepenummer());
+			pdf = pdfprodService.genererPdfFraPdfprod(brevdataType);
+		} else {
+			log.info("Mottatt kall til å generere førsteside med løpenummer={} vha metaforce", foersteside.getLoepenummer());
+			pdf = genererPdfFraMetaforce(brevdataType);
+		}
+		return pdf;
 	}
 
-	private byte[] genererPdfFraPdfprod(BrevdataType brevdata) {
-		var fag = brevdata.getFag();
-		var bruker = fag.getBruker();
-		var adresse = fag.getAdresse();
-		var request = PdfprodRequest.builder()
-				.spraakkode(fag.getSpraakkode().value().toLowerCase(Locale.ROOT))
-				.foerstesidetype(fag.getFoerstesideType().value())
-				.overskriftstittel(fag.getOverskriftstittel())
-				.overskrift(fag.getOverskriftstittel())
-				.lopenummer(fag.getLøpenummer())
-				.strekkode2(fag.getStrekkode2())
-				.netspostboks(fag.getNETSPostboks())
-				.bruker(bruker == null ? null : new PdfprodRequest.Bruker(bruker.getBrukertype().value(), bruker.getBrukerID()))
-				.adresse(adresse == null
-						? new PdfprodRequest.Adresse("Nav skanning", "Postboks " + fag.getNETSPostboks(), null, "0109", "Oslo")
-						: new PdfprodRequest.Adresse(adresse.getAdresselinje1(),
-						adresse.getAdresselinje2(), adresse.getAdresselinje3(), adresse.getPostNr(), adresse.getPoststed()))
-				.ukjentBrukerPersoninfo(fag.getUkjentBrukerPersoninfo())
-				.dokumentlisteFoersteside(fag.getDokumentListe() == null ? List.of()
-						: fag.getDokumentListe().getDokument().stream().map(DokumentType::getDokumentTittel).toList())
-				.build();
-
-		try {
-			byte[] pdf = pdfprodConsumer.genererPdf(request);
-			return pdf;
-		} catch (RestClientResponseException e) {
-			int status = e.getStatusCode().value();
-
-			if (e.getStatusCode().is5xxServerError() || status == 408 || status == 429) {
-				throw new PdfprodTechnicalException("pdfprod feilet med HTTP-status=" + status, e);
-			}
-			throw new FoerstesideGeneratorTechnicalException("pdfprod avviste genereringen med HTTP-status=" + status, e);
-		} catch (ResourceAccessException e) {
-			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfprod", e);
-		}
-		//TODO logg suksess
+	private byte[] genererPdfFraMetaforce(BrevdataType brevdata) {
+		Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
+		CreateDocumentRequestTo metaforceRequest = new CreateDocumentRequestTo(
+				dokumentproduksjonsinfo.malLogikkFil(),
+				dokumentproduksjonsinfo.ikkeRedigerbarMalId(),
+				XMLTransformer.transformXML(brevdata));
+		return metaforceConsumer.createDocument(metaforceRequest).getDocumentData();
 	}
 
 	public FoerstesideResponse getFoersteside(String loepenummer) {
