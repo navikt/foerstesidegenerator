@@ -4,12 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.foerstesidegenerator.api.v1.FoerstesideResponse;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideRequest;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideResponse;
+import no.nav.foerstesidegenerator.config.properties.FoerstesidegeneratorProperties;
 import no.nav.foerstesidegenerator.consumer.dokmet.DokmetService;
 import no.nav.foerstesidegenerator.consumer.dokmet.Dokumentproduksjonsinfo;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceBrevdataMapper;
 import no.nav.foerstesidegenerator.consumer.metaforce.MetaforceConsumer;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentRequestTo;
-import no.nav.foerstesidegenerator.consumer.metaforce.support.CreateDocumentResponseTo;
 import no.nav.foerstesidegenerator.consumer.metaforce.support.XMLTransformer;
 import no.nav.foerstesidegenerator.domain.Foersteside;
 import no.nav.foerstesidegenerator.domain.FoerstesideMapper;
@@ -25,7 +25,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 
 import static java.lang.String.format;
+import static no.nav.foerstesidegenerator.constants.NavHeaders.NAV_CONSUMER_ID;
 import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.METAFORCE;
+import static no.nav.foerstesidegenerator.domain.code.MetadataConstants.PDFPROD;
 import static no.nav.foerstesidegenerator.service.support.LuhnCheckDigitHelper.validateLoepenummerWithCheckDigit;
 import static no.nav.foerstesidegenerator.util.SafeLoggingUtil.removeUnsafeChars;
 
@@ -36,6 +38,7 @@ public class FoerstesideService {
 	private static final int LOEPENUMMER_LENGTH = 13;
 	private static final int LOEPENUMMER_LENGTH_WITH_CHECK_DIGIT = 14;
 
+	private final FoerstesidegeneratorProperties foerstesidegeneratorProperties;
 	private final PostFoerstesideRequestValidator postFoerstesideRequestValidator;
 	private final FoerstesideMapper foerstesideMapper;
 	private final FoerstesideRepository foerstesideRepository;
@@ -44,14 +47,18 @@ public class FoerstesideService {
 	private final MetaforceConsumer metaforceConsumer;
 	private final MetaforceBrevdataMapper metaforceBrevdataMapper;
 	private final FoerstesideCounterService foerstesideCounterService;
+	private final PdfprodService pdfprodService;
 
-	public FoerstesideService(final PostFoerstesideRequestValidator postFoerstesideRequestValidator,
+	public FoerstesideService(final FoerstesidegeneratorProperties foerstesidegeneratorProperties,
+							  final PostFoerstesideRequestValidator postFoerstesideRequestValidator,
 							  final FoerstesideMapper foerstesideMapper,
 							  final FoerstesideRepository foerstesideRepository,
 							  final FoerstesideResponseMapper foerstesideResponseMapper,
 							  DokmetService dokmetService,
 							  final FoerstesideCounterService foerstesideCounterService,
-							  final MetaforceConsumer metaforceConsumer) {
+							  final MetaforceConsumer metaforceConsumer,
+							  final PdfprodService pdfprodService) {
+		this.foerstesidegeneratorProperties = foerstesidegeneratorProperties;
 		this.postFoerstesideRequestValidator = postFoerstesideRequestValidator;
 		this.foerstesideMapper = foerstesideMapper;
 		this.foerstesideRepository = foerstesideRepository;
@@ -60,20 +67,35 @@ public class FoerstesideService {
 		this.metaforceConsumer = metaforceConsumer;
 		this.foerstesideCounterService = foerstesideCounterService;
 		this.metaforceBrevdataMapper = new MetaforceBrevdataMapper();
+		this.pdfprodService = pdfprodService;
 	}
 
 	public PostFoerstesideResponse createFoersteside(PostFoerstesideRequest request, HttpHeaders headers) {
 		postFoerstesideRequestValidator.validate(request, headers);
 
-		Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
-		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, METAFORCE);
-		CreateDocumentResponseTo document = genererPdfFraMetaforce(foersteside, dokumentproduksjonsinfo);
+		String pdfGenerator = velgPdfGenerator(headers.getFirst(NAV_CONSUMER_ID));
 
-		log.info("Ny førsteside med løpenummer={} har blitt generert", foersteside.getLoepenummer());
+		Foersteside foersteside = incrementLoepenummerAndPersist(request, headers, pdfGenerator);
+		BrevdataType brevdataType = metaforceBrevdataMapper.map(foersteside);
+
+		byte[] pdf = genererPdf(pdfGenerator, foersteside, brevdataType);
+
+		log.info("Ny førsteside med løpenummer={} har blitt generert med pdfGenerator={}",
+				foersteside.getLoepenummer(), pdfGenerator);
 		return PostFoerstesideResponse.builder()
-				.foersteside(document.getDocumentData().clone())
+				.foersteside(pdf.clone())
 				.loepenummer(foersteside.getLoepenummer())
 				.build();
+	}
+
+	private String velgPdfGenerator(String consumerId) {
+		if(foerstesidegeneratorProperties.isPdfprod() && isGosys(consumerId))
+			return PDFPROD;
+		return METAFORCE;
+	}
+
+	private boolean isGosys(String consumerId){
+		return "forstesidegenerator".equals(consumerId) || "forstesidegenerator-q2".equals(consumerId);
 	}
 
 	private Foersteside incrementLoepenummerAndPersist(PostFoerstesideRequest request, HttpHeaders headers, String pdfgenerator) {
@@ -83,16 +105,25 @@ public class FoerstesideService {
 		return foersteside;
 	}
 
-	private CreateDocumentResponseTo genererPdfFraMetaforce(Foersteside foersteside, Dokumentproduksjonsinfo dokumentproduksjonsinfo) {
-		BrevdataType brevdata = metaforceBrevdataMapper.map(foersteside);
+	private byte[] genererPdf(String pdfGenerator, Foersteside foersteside, BrevdataType brevdataType) {
+		byte[] pdf;
+		if (PDFPROD.equals(pdfGenerator)) {
+			log.info("Mottatt kall til å generere førsteside med løpenummer={} vha pdfprod", foersteside.getLoepenummer());
+			pdf = pdfprodService.genererPdfFraPdfprod(brevdataType);
+		} else {
+			log.info("Mottatt kall til å generere førsteside med løpenummer={} vha metaforce", foersteside.getLoepenummer());
+			pdf = genererPdfFraMetaforce(brevdataType);
+		}
+		return pdf;
+	}
 
+	private byte[] genererPdfFraMetaforce(BrevdataType brevdata) {
+		Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
 		CreateDocumentRequestTo metaforceRequest = new CreateDocumentRequestTo(
 				dokumentproduksjonsinfo.malLogikkFil(),
 				dokumentproduksjonsinfo.ikkeRedigerbarMalId(),
 				XMLTransformer.transformXML(brevdata));
-
-		log.info("Mottatt kall til å generere førsteside med løpenummer={} vha metaforce", foersteside.getLoepenummer());
-		return metaforceConsumer.createDocument(metaforceRequest);
+		return metaforceConsumer.createDocument(metaforceRequest).getDocumentData();
 	}
 
 	public FoerstesideResponse getFoersteside(String loepenummer) {

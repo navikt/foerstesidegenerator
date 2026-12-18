@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
 public class FoerstesidegeneratorProperties {
 
 	private final Endpoints endpoints = new Endpoints();
+	private boolean pdfprod;
 
 	@Data
 	public static class Endpoints {
