@@ -1,7 +1,5 @@
 package no.nav.foerstesidegenerator.service;
 
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
 import no.nav.foerstesidegenerator.api.v1.FoerstesideResponse;
 import no.nav.foerstesidegenerator.api.v1.PostFoerstesideRequest;
@@ -63,7 +61,6 @@ public class FoerstesideService {
 	private final MetaforceBrevdataMapper metaforceBrevdataMapper;
 	private final FoerstesideCounterService foerstesideCounterService;
 	private final PdfprodConsumer pdfprodConsumer;
-	private final MeterRegistry meterRegistry;
 
 	public FoerstesideService(final PostFoerstesideRequestValidator postFoerstesideRequestValidator,
 							  final FoerstesideMapper foerstesideMapper,
@@ -72,8 +69,7 @@ public class FoerstesideService {
 							  DokmetService dokmetService,
 							  final FoerstesideCounterService foerstesideCounterService,
 							  final MetaforceConsumer metaforceConsumer,
-							  final PdfprodConsumer pdfprodConsumer,
-							  final MeterRegistry meterRegistry) {
+							  final PdfprodConsumer pdfprodConsumer) {
 		this.postFoerstesideRequestValidator = postFoerstesideRequestValidator;
 		this.foerstesideMapper = foerstesideMapper;
 		this.foerstesideRepository = foerstesideRepository;
@@ -83,7 +79,6 @@ public class FoerstesideService {
 		this.foerstesideCounterService = foerstesideCounterService;
 		this.metaforceBrevdataMapper = new MetaforceBrevdataMapper();
 		this.pdfprodConsumer = pdfprodConsumer;
-		this.meterRegistry = meterRegistry;
 	}
 
 	public PostFoerstesideResponse createFoersteside(PostFoerstesideRequest request, HttpHeaders headers) {
@@ -101,7 +96,6 @@ public class FoerstesideService {
 				pdf = genererPdfFraPdfprod(brevdata);
 			} catch (PdfprodTechnicalException e) {
 				log.warn("pdfprod feilet teknisk. Forsøker MetaForce med samme løpenummer. Årsak={}", e.getMessage());
-				meterRegistry.counter("foersteside.pdf.fallback").increment();
 				pdf = genererPdfFraMetaforce(brevdata);
 				pdfGenerator = METAFORCE;
 				oppdaterPdfGeneratorMetadata(foersteside, pdfGenerator);
@@ -146,21 +140,14 @@ public class FoerstesideService {
 	}
 
 	private byte[] genererPdfFraMetaforce(BrevdataType brevdata) {
-		Timer.Sample timer = Timer.start(meterRegistry);
-		String resultat = "error";
-		try {
 			Dokumentproduksjonsinfo dokumentproduksjonsinfo = dokmetService.hentDokumentproduksjonsinfo();
 			CreateDocumentRequestTo metaforceRequest = new CreateDocumentRequestTo(
 					dokumentproduksjonsinfo.malLogikkFil(),
 					dokumentproduksjonsinfo.ikkeRedigerbarMalId(),
 					XMLTransformer.transformXML(brevdata));
 			byte[] pdf = metaforceConsumer.createDocument(metaforceRequest).getDocumentData();
-			resultat = "success";
 			return pdf;
-		} finally {
-			timer.stop(meterRegistry.timer("foersteside.pdf.generering",
-					"generator", METAFORCE, "resultat", resultat));
-		}
+			//TODO: se på metoden, og logg at kall til MF har startet og fullført
 	}
 
 	private byte[] genererPdfFraPdfprod(BrevdataType brevdata) {
@@ -184,29 +171,21 @@ public class FoerstesideService {
 				.dokumentlisteFoersteside(fag.getDokumentListe() == null ? List.of()
 						: fag.getDokumentListe().getDokument().stream().map(DokumentType::getDokumentTittel).toList())
 				.build();
-		Timer.Sample timer = Timer.start(meterRegistry);
-		String resultat = "error";
+
 		try {
 			byte[] pdf = pdfprodConsumer.genererPdf(request);
-			if (pdf == null || pdf.length < 8 || pdf[0] != '%' || pdf[1] != 'P'
-					|| pdf[2] != 'D' || pdf[3] != 'F' || pdf[4] != '-') {
-				throw new PdfprodTechnicalException("pdfprod returnerte ikke en PDF");
-			}
-			resultat = "success";
 			return pdf;
 		} catch (RestClientResponseException e) {
 			int status = e.getStatusCode().value();
-			// Feilresponsen kan inneholde dokumentinnhold og skal ikke logges eller returneres.
+
 			if (e.getStatusCode().is5xxServerError() || status == 408 || status == 429) {
 				throw new PdfprodTechnicalException("pdfprod feilet med HTTP-status=" + status, e);
 			}
 			throw new FoerstesideGeneratorTechnicalException("pdfprod avviste genereringen med HTTP-status=" + status, e);
 		} catch (ResourceAccessException e) {
 			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfprod", e);
-		} finally {
-			timer.stop(meterRegistry.timer("foersteside.pdf.generering",
-					"generator", PDFPROD, "resultat", resultat));
 		}
+		//TODO logg suksess
 	}
 
 	public FoerstesideResponse getFoersteside(String loepenummer) {
