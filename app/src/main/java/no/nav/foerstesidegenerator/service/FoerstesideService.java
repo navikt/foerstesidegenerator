@@ -100,7 +100,7 @@ public class FoerstesideService {
 			try {
 				pdf = genererPdfFraPdfprod(brevdata);
 			} catch (PdfprodTechnicalException e) {
-				log.warn("pdfProd feilet teknisk. Forsøker MetaForce med samme løpenummer. Årsak={}", e.getMessage());
+				log.warn("pdfprod feilet teknisk. Forsøker MetaForce med samme løpenummer. Årsak={}", e.getMessage());
 				meterRegistry.counter("foersteside.pdf.fallback").increment();
 				pdf = genererPdfFraMetaforce(brevdata);
 				pdfGenerator = METAFORCE;
@@ -190,7 +190,7 @@ public class FoerstesideService {
 			byte[] pdf = pdfprodConsumer.genererPdf(request);
 			if (pdf == null || pdf.length < 8 || pdf[0] != '%' || pdf[1] != 'P'
 					|| pdf[2] != 'D' || pdf[3] != 'F' || pdf[4] != '-') {
-				throw new PdfprodTechnicalException("pdfProd returnerte ikke en PDF");
+				throw new PdfprodTechnicalException("pdfprod returnerte ikke en PDF");
 			}
 			resultat = "success";
 			return pdf;
@@ -198,11 +198,11 @@ public class FoerstesideService {
 			int status = e.getStatusCode().value();
 			// Feilresponsen kan inneholde dokumentinnhold og skal ikke logges eller returneres.
 			if (e.getStatusCode().is5xxServerError() || status == 408 || status == 429) {
-				throw new PdfprodTechnicalException("pdfProd feilet med HTTP-status=" + status, e);
+				throw new PdfprodTechnicalException("pdfprod feilet med HTTP-status=" + status, e);
 			}
-			throw new FoerstesideGeneratorTechnicalException("pdfProd avviste genereringen med HTTP-status=" + status, e);
+			throw new FoerstesideGeneratorTechnicalException("pdfprod avviste genereringen med HTTP-status=" + status, e);
 		} catch (ResourceAccessException e) {
-			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfProd", e);
+			throw new PdfprodTechnicalException("Forbindelsesfeil eller timeout mot pdfprod", e);
 		} finally {
 			timer.stop(meterRegistry.timer("foersteside.pdf.generering",
 					"generator", PDFPROD, "resultat", resultat));
