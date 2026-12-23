@@ -32,7 +32,7 @@
 			"cluster": "dev-gcp"
 		},
 		{
-			"app": "su-se-bakover",
+			"app": "su-se-bakover-q1",
 			"namespace": "supstonad",
 			"cluster": "dev-gcp"
 		},
